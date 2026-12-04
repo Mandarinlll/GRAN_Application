@@ -73,15 +73,22 @@ function toTournament(row: TournamentRow): Tournament {
   };
 }
 
-// 行 + 集計カラム（confirmed_count / waiting_count）→ 統計付きビューモデル。
+interface TournamentRowWithCounts extends TournamentRow {
+  confirmed_count: number;
+  waiting_count: number;
+  offered_count: number;
+}
+// 行 + 集計カラム（confirmed_count / waiting_count / offered_count）→ 統計付きビューモデル。
 function toTournamentWithStats(
-  row: TournamentRow & { confirmed_count: number; waiting_count: number },
+  row: TournamentRowWithCounts,
 ): TournamentWithStats {
   const base = toTournament(row);
   const confirmedCount = row.confirmed_count;
   const waitingCount = row.waiting_count;
-  const remaining = calcRemaining(base.capacity, confirmedCount);
-  const capacityStatus = calcCapacityStatus(base.capacity, confirmedCount);
+  // 繰り上がり案内中（OFFERED）の枠は承諾待ちで確保されているため、残枠から除く。
+  const heldCount = confirmedCount + row.offered_count;
+  const remaining = calcRemaining(base.capacity, heldCount);
+  const capacityStatus = calcCapacityStatus(base.capacity, heldCount);
   return { ...base, confirmedCount, waitingCount, remaining, capacityStatus };
 }
 
@@ -92,7 +99,9 @@ const LIST_SELECT = `
     (SELECT COUNT(*) FROM entries e
        WHERE e.tournament_id = t.id AND e.status IN ('CONFIRMED','ATTENDED')) AS confirmed_count,
     (SELECT COUNT(*) FROM waitlists w
-       WHERE w.tournament_id = t.id AND w.status IN ('WAITING','OFFERED')) AS waiting_count
+       WHERE w.tournament_id = t.id AND w.status IN ('WAITING','OFFERED')) AS waiting_count,
+    (SELECT COUNT(*) FROM waitlists w
+       WHERE w.tournament_id = t.id AND w.status = 'OFFERED') AS offered_count
   FROM tournaments t
 `;
 
@@ -108,7 +117,7 @@ export function listPublicTournaments(): TournamentWithStats[] {
         ORDER BY t.event_date ASC, t.start_time ASC`,
     )
     .all() as Array<
-    TournamentRow & { confirmed_count: number; waiting_count: number }
+    TournamentRowWithCounts
   >;
   return rows.map(toTournamentWithStats);
 }
@@ -120,7 +129,7 @@ export function findTournamentWithStats(
   const row = db
     .prepare(`${LIST_SELECT} WHERE t.id = ?`)
     .get(tournamentId) as
-    | (TournamentRow & { confirmed_count: number; waiting_count: number })
+    | TournamentRowWithCounts
     | undefined;
   return row ? toTournamentWithStats(row) : null;
 }

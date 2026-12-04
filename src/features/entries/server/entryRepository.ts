@@ -76,7 +76,7 @@ function toEntryMember(row: EntryMemberRow): EntryMember {
   };
 }
 
-interface WaitlistRow {
+export interface WaitlistRow {
   id: string;
   tournament_id: string;
   user_id: string;
@@ -89,7 +89,7 @@ interface WaitlistRow {
   updated_at: string;
 }
 
-function toWaitlist(row: WaitlistRow): Waitlist {
+export function toWaitlist(row: WaitlistRow): Waitlist {
   return {
     id: row.id,
     tournamentId: row.tournament_id,
@@ -402,41 +402,49 @@ export function createConfirmedEntry(
       )
       .get(params.tournamentId) as { c: number };
 
-    if (confirmed.c >= capacity) {
+    // 繰り上がり案内中（OFFERED）の枠は承諾待ちで確保されているため、定員に含める。
+    const offered = db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM waitlists
+          WHERE tournament_id = ? AND status = 'OFFERED'`,
+      )
+      .get(params.tournamentId) as { c: number };
+    if (confirmed.c + offered.c >= capacity) {
       db.exec("ROLLBACK");
       return { ok: false, reason: "FULL" };
     }
-
-    // エントリー本体を挿入。
-    const entryId = randomUUID();
-    db.prepare(
-      `INSERT INTO entries (
-        id, tournament_id, user_id, team_id, category, status, is_proxy,
-        applied_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'CONFIRMED', ?, ${NOW_JST}, ${NOW_JST}, ${NOW_JST})`,
-    ).run(
-      entryId,
-      params.tournamentId,
-      params.userId,
-      params.teamId,
-      params.category,
-      params.isProxy ? 1 : 0,
-    );
-
-    // メンバー構成を挿入。
-    insertMembers(entryId, params.members);
-
-    const row = db
-      .prepare("SELECT * FROM entries WHERE id = ?")
-      .get(entryId) as EntryRow;
+    const entry = insertConfirmedEntry(params);
     db.exec("COMMIT");
-    return { ok: true, entry: toEntry(row) };
+    return { ok: true, entry };
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
 }
 
+// エントリー本体とメンバーを挿入する（同一トランザクション前提・定員チェックなし）。
+// 繰り上がり承諾（waitlistRepository）からも使う。
+export function insertConfirmedEntry(params: CreateEntryParams): Entry {
+  const entryId = randomUUID();
+  db.prepare(
+    `INSERT INTO entries (
+      id, tournament_id, user_id, team_id, category, status, is_proxy,
+      applied_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 'CONFIRMED', ?, ${NOW_JST}, ${NOW_JST}, ${NOW_JST})`,
+  ).run(
+    entryId,
+    params.tournamentId,
+    params.userId,
+    params.teamId,
+    params.category,
+    params.isProxy ? 1 : 0,
+  );
+  insertMembers(entryId, params.members);
+  const row = db
+    .prepare("SELECT * FROM entries WHERE id = ?")
+    .get(entryId) as EntryRow;
+  return toEntry(row);
+}
 // メンバー行をまとめて挿入する（同一トランザクション前提）。
 function insertMembers(
   entryId: string,

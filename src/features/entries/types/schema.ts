@@ -67,6 +67,8 @@ export const waitlistCreateSchema = z.object({
 
 export type WaitlistCreateInput = z.infer<typeof waitlistCreateSchema>;
 
+// 繰り上がり案内への回答（waitlists.id）。
+export const waitlistOfferIdSchema = z.string().min(1).max(100);
 // エントリーキャンセルスキーマ。
 export const cancelEntrySchema = z.object({
   entryId: z.string().min(1, "エントリーが指定されていません"),

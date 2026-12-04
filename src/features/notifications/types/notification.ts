@@ -9,7 +9,8 @@ export type InboxKind =
   | "MEMBER_ASSIGN"
   | "TEAM_INVITE"
   | "ANNOUNCEMENT" // 運営からのお知らせ（対応不要）
-  | "URGENT"; // 運営からの緊急連絡（対応不要）
+  | "URGENT" // 運営からの緊急連絡（対応不要）
+  | "WAITLIST_OFFER"; // キャンセル待ちの繰り上がり案内（refId = waitlists.id）
 
 // 画面表示用の通知1件。
 export interface InboxNotification {

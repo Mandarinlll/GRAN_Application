@@ -10,6 +10,8 @@
 //  - MEMBER_ASSIGN : 未定枠（PENDING）が残っている確定エントリーの申込者宛て。
 //                    ゲスト枠（未登録ユーザー）は未定枠ではないため対象外。
 //                    未定枠が解消されると自動で「対応済み」になる。
+//  - WAITLIST_OFFER: キャンセル待ちの繰り上がり案内。キャンセル・辞退・期限切れの処理
+//                    （waitlistService）が生成する。ここでは期限切れの検知だけ行う。
 import {
   countUnread,
   createNotificationIfAbsent,
@@ -25,6 +27,7 @@ import {
 } from "@/features/notifications/utils/schedule";
 import { formatEventDate } from "@/utils/date";
 import { getSettings } from "@/features/settings/server/settingsRepository";
+import { expireOverdueOffers } from "@/features/entries/server/waitlistService";
 
 // 画面表示時に呼ぶ: 指定ユーザー宛ての通知を最新状態に同期する。
 export function syncNotificationsForUser(
@@ -33,6 +36,9 @@ export function syncNotificationsForUser(
 ): void {
   const nowJst = toJstString(now);
   const today = nowJst.slice(0, 10);
+  // 0) 承諾期限（24時間）を過ぎた繰り上がり案内を期限切れにし、次の待機者へ繰り上げる。
+  //    定期実行の仕組みが無いため、画面表示のたびに確認する。
+  expireOverdueOffers(now);
 
   // ユーザーの通知設定（OFFの種別は新規生成しない。既存の通知はそのまま残る）。
   const settings = getSettings(userId);

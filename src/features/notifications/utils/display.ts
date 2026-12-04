@@ -1,5 +1,5 @@
 // 通知の表示用ヘルパー（一覧・詳細で共用）。
-import { Bell, CalendarClock, Megaphone, Siren, UserPlus, Users } from "lucide-react";
+import { Bell, CalendarClock, Megaphone, Siren, Ticket, UserPlus, Users } from "lucide-react";
 import type {
   InboxKind,
   InboxNotification,
@@ -11,6 +11,7 @@ export const KIND_ICON: Record<InboxKind, typeof Bell> = {
   TEAM_INVITE: UserPlus,
   ANNOUNCEMENT: Megaphone,
   URGENT: Siren,
+  WAITLIST_OFFER: Ticket,
 };
 
 export const KIND_LABEL: Record<InboxKind, string> = {
@@ -19,6 +20,7 @@ export const KIND_LABEL: Record<InboxKind, string> = {
   TEAM_INVITE: "チームへの招待",
   ANNOUNCEMENT: "運営からのお知らせ",
   URGENT: "緊急のお知らせ",
+  WAITLIST_OFFER: "キャンセル待ちの繰り上がり",
 };
 
 // "YYYY-MM-DD HH:MM:SS" → "M/D HH:MM"。
@@ -30,5 +32,10 @@ export function formatReceivedAt(value: string): string {
 
 // 未対応の要対応通知か（リマインドは対応不要）。
 export function needsAction(n: InboxNotification): boolean {
-  return (n.kind === "MEMBER_ASSIGN" || n.kind === "TEAM_INVITE") && !n.isResolved;
+  return (
+    (n.kind === "MEMBER_ASSIGN" ||
+      n.kind === "TEAM_INVITE" ||
+      n.kind === "WAITLIST_OFFER") &&
+    !n.isResolved
+  );
 }

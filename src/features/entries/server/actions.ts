@@ -19,6 +19,7 @@ import {
   entryCreateSchema,
   updateMembersSchema,
   waitlistCreateSchema,
+  waitlistOfferIdSchema,
 } from "@/features/entries/types/schema";
 import {
   cancelEntry,
@@ -33,6 +34,10 @@ import type { EntrySummary } from "@/features/entries/types/entry";
 import { findTournamentWithStats } from "@/features/tournaments/server/tournamentRepository";
 import { findTeamById } from "@/features/teams/server/teamRepository";
 import { logNotification } from "@/features/notifications/server/notificationRepository";
+import {
+  promoteWaitlist,
+  respondToWaitlistOffer,
+} from "@/features/entries/server/waitlistService";
 import { calculateCancelFee } from "@/features/entries/utils/cancelFee";
 import {
   memberCountRange,
@@ -384,9 +389,12 @@ export async function cancelEntryAction(
       });
     }
 
-    // ※繰り上がり（waitlist OFFER）処理は本実装ではスタブ（Cron未実装）。
-    //   枠が解放されたことを通知ログに記録するに留める。
-
+    // 枠が空いたので、待機中の先頭から繰り上がり案内を出す（案内に失敗してもキャンセルは成立させる）。
+    try {
+      promoteWaitlist(tournament.id);
+    } catch {
+      // 次回の画面表示・操作時の期限切れ処理で再度繰り上がりを試みる。
+    }
     revalidatePath("/tournaments");
     return {
       ok: true,
@@ -399,6 +407,33 @@ export async function cancelEntryAction(
   }
 }
 
+// ---- 繰り上がり案内への回答（承諾 / 辞退） ----
+export async function respondWaitlistOfferAction(
+  waitlistId: unknown,
+  accept: unknown,
+): Promise<EntryActionResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "ログインが必要です。" };
+  const id = waitlistOfferIdSchema.safeParse(waitlistId);
+  if (!id.success || typeof accept !== "boolean") {
+    return { ok: false, message: "入力内容をご確認ください。" };
+  }
+  const user = findUserById(session.sub);
+  if (!user) return { ok: false, message: "ユーザーが見つかりません。" };
+  try {
+    const r = respondToWaitlistOffer({
+      waitlistId: id.data,
+      userId: user.id,
+      userEmail: user.email,
+      accept,
+    });
+    revalidatePath("/tournaments");
+    revalidatePath("/notifications");
+    return { ok: r.ok, message: r.message, entryId: r.entryId };
+  } catch {
+    return { ok: false, message: "処理でエラーが発生しました。時間をおいてお試しください。" };
+  }
+}
 // ---- メンバー更新（未定枠割当・差し替え） ----
 export async function updateMembersAction(
   input: unknown,

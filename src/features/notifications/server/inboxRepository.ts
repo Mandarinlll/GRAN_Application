@@ -79,6 +79,8 @@ export interface CreateNotificationParams {
   dedupeKey: string;
   // 省略時は現在時刻（JST）。リマインドは発火予定時刻を渡す。
   createdAt?: string;
+  // 種別ごとの参照ID（WAITLIST_OFFER のとき waitlists.id）。
+  refId?: string | null;
 }
 
 // 通知を作成する。dedupe_key が既にあれば何もしない（冪等）。
@@ -89,8 +91,8 @@ export function createNotificationIfAbsent(
   const result = db
     .prepare(
       `INSERT INTO inbox_notifications (
-        id, user_id, kind, tournament_id, entry_id, title, body, dedupe_key, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${NOW_JST}))
+        id, user_id, kind, tournament_id, entry_id, title, body, dedupe_key, created_at, ref_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ${NOW_JST}), ?)
       ON CONFLICT(dedupe_key) DO NOTHING`,
     )
     .run(
@@ -103,6 +105,7 @@ export function createNotificationIfAbsent(
       params.body,
       params.dedupeKey,
       params.createdAt ?? null,
+      params.refId ?? null,
     );
   return Number(result.changes) > 0;
 }

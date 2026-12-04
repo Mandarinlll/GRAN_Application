@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { respondInvitationAction } from "@/features/teams/server/actions";
+import { respondWaitlistOfferAction } from "@/features/entries/server/actions";
 import type { InboxNotification } from "@/features/notifications/types/notification";
 import {
   KIND_ICON,
@@ -43,6 +44,21 @@ export function NotificationDetail({ n }: { n: InboxNotification }) {
     });
   }
 
+  function respondOffer(accept: boolean) {
+    if (!n.refId) return;
+    const waitlistId = n.refId;
+    setError(null);
+    startTransition(async () => {
+      const res = await respondWaitlistOfferAction(waitlistId, accept);
+      if (!res.ok) {
+        setError(res.message ?? "処理に失敗しました。");
+        router.refresh();
+        return;
+      }
+      if (accept) router.push("/tournaments");
+      else router.refresh();
+    });
+  }
   return (
     <article className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
       <div className="flex items-center gap-3">
@@ -89,6 +105,19 @@ export function NotificationDetail({ n }: { n: InboxNotification }) {
             <span className="text-xs font-bold text-emerald-700">対応済み</span>
           ))}
 
+        {n.kind === "WAITLIST_OFFER" &&
+          (action ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => respondOffer(true)} className={PRIMARY}>
+                承諾する
+              </button>
+              <button type="button" disabled={busy} onClick={() => respondOffer(false)} className={SECONDARY}>
+                辞退する
+              </button>
+            </>
+          ) : (
+            <span className="text-xs font-bold text-emerald-700">対応済み</span>
+          ))}
         {n.kind === "REMINDER_7DAYS" && (
           <Link href="/tournaments" className={SECONDARY}>
             大会情報を確認

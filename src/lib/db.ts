@@ -364,7 +364,7 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
       id            TEXT    PRIMARY KEY,
       user_id       TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind          TEXT    NOT NULL
-                      CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT')),
+                      CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER')),
       tournament_id TEXT    REFERENCES tournaments(id) ON DELETE CASCADE,
       entry_id      TEXT    REFERENCES entries(id) ON DELETE CASCADE,
       title         TEXT    NOT NULL,
@@ -377,14 +377,14 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
     );
   `);
 
-  // 既存DBの inbox_notifications は kind の CHECK に 'TEAM_INVITE' が無く、ref_id 列も無い。
+  // 既存DBの inbox_notifications は kind の CHECK に 'WAITLIST_OFFER' 等が無く、ref_id 列も無い。
   // SQLite は CHECK を ALTER で変更できないため、テーブルを作り直してデータを移す（冪等）。
   const inboxDef = (
     db
       .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'inbox_notifications'")
       .get() as { sql: string } | undefined
   )?.sql;
-  if (inboxDef && !inboxDef.includes("URGENT")) {
+  if (inboxDef && !inboxDef.includes("WAITLIST_OFFER")) {
     db.exec("BEGIN");
     try {
       // 旧テーブルに ref_id 列が無い場合は NULL で移す。
@@ -397,7 +397,7 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
           id            TEXT    PRIMARY KEY,
           user_id       TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           kind          TEXT    NOT NULL
-                          CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT')),
+                          CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER')),
           tournament_id TEXT    REFERENCES tournaments(id) ON DELETE CASCADE,
           entry_id      TEXT    REFERENCES entries(id) ON DELETE CASCADE,
           title         TEXT    NOT NULL,
