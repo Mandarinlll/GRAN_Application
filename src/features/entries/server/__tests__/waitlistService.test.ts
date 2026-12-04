@@ -134,7 +134,7 @@ describe("キャンセル待ちの繰り上がり", () => {
     expect(statusOf(wb.id)).toBe("ACCEPTED");
     const row = db
       .prepare("SELECT status FROM entries WHERE id = ?")
-      .get(r.entryId) as { status: string };
+      .get(r.entryId ?? "") as { status: string };
     expect(row.status).toBe("CONFIRMED");
     expect(listNotifications(b.id).find((n) => n.kind === "WAITLIST_OFFER")?.isResolved).toBe(true);
     expect(findTournamentWithStats(t.id)?.confirmedCount).toBe(1);

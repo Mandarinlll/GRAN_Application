@@ -78,7 +78,9 @@ export function GuidelinesViewer({
   const isFull = t.capacityStatus === "FULL";
   const isOpen = t.status === "OPEN";
   const canAct = isOpen && !t.isPast;
-  const hasEntry = entries.length > 0;
+  // 確定済みのエントリーがあるか（キャンセル待ちだけの場合は含めない）。
+  const hasEntry = entries.some((e) => e.kind !== "WAITING");
+  const waitingEntry = entries.find((e) => e.kind === "WAITING") ?? null;
   const range = memberCountRange(t.category, t.teamSizeMin, t.teamSizeMax);
 
   return (
@@ -223,11 +225,12 @@ export function GuidelinesViewer({
                 lifecycleStatus={t.status}
                 isPast={t.isPast}
                 isEntered={t.isEntered}
+                isWaiting={t.isWaiting}
                 waitingCount={t.waitingCount}
               />
 
               {/* 自分のエントリー（メンバー確認・変更・キャンセル） */}
-              {hasEntry && (
+              {entries.length > 0 && (
                 <div className="space-y-2">
                   {entries.map((e) => (
                     <MyEntryPanel
@@ -260,6 +263,17 @@ export function GuidelinesViewer({
           {hasEntry ? (
             <Button variant="secondary" size="md" type="button" disabled className="w-full sm:w-auto">
               エントリー済み
+            </Button>
+          ) : waitingEntry ? (
+            <Button
+              variant="secondary"
+              size="md"
+              type="button"
+              disabled
+              className="w-full sm:w-auto !text-red-600 !border-red-300"
+            >
+              <Clock className="w-4 h-4 mr-1.5" />
+              キャンセル待ち中 #{waitingEntry.queueNumber ?? "-"}
             </Button>
           ) : canAct ? (
             isFull ? (
@@ -336,7 +350,12 @@ function MyEntryPanel({
   const isWaiting = entry.kind === "WAITING";
   const canModify = entry.kind === "CONFIRMED" && !entry.isPast;
   return (
-    <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 space-y-2 text-xs">
+    <div
+      className={cn(
+        "p-3.5 rounded-xl border space-y-2 text-xs",
+        isWaiting ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50",
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="font-bold text-slate-800 flex items-center gap-1.5">
           <Users2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -344,7 +363,14 @@ function MyEntryPanel({
             ? `チームエントリー${entry.teamName ? `（${entry.teamName}）` : ""}`
             : "個人エントリー"}
         </div>
-        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white text-emerald-700 border border-emerald-200">
+        <span
+          className={cn(
+            "px-2 py-0.5 rounded-full text-xs font-bold bg-white border",
+            isWaiting
+              ? "text-red-600 border-red-300"
+              : "text-emerald-700 border-emerald-200",
+          )}
+        >
           {isWaiting
             ? `キャンセル待ち #${entry.queueNumber ?? "-"}`
             : entry.isPast

@@ -38,5 +38,6 @@ export interface TournamentCardData {
   capacityStatus: CapacityStatus;
   // ビューア用
   isPast: boolean;
-  isEntered: boolean; // ログインユーザー/チームが申込中か
+  isEntered: boolean; // ログインユーザー/チームがエントリー確定済みか
+  isWaiting: boolean; // ログインユーザー/チームがキャンセル待ち中か（確定済みは含まない）
 }

@@ -7,11 +7,13 @@
 
 import { redirect } from "next/navigation";
 import { listTournamentCards } from "@/features/tournaments/server/tournamentCards";
-import { getMyEntriesAction } from "@/features/entries/server/actions";
-import { countActiveTournaments } from "@/features/entries/utils/entryFilters";
+import { db } from "@/lib/db";
+import { createDataRepository } from "@/features/data/server/dataRepository";
 import { getEntryViewer } from "@/features/entries/server/entryViewData";
 import { TournamentSchedule } from "@/features/tournaments/components/TournamentSchedule";
 import { getUnreadCountSynced } from "@/features/notifications/server/inboxService";
+
+const dataRepo = createDataRepository(db);
 
 export default async function TournamentsPage({
   searchParams,
@@ -26,18 +28,18 @@ export default async function TournamentsPage({
 
   const cards = listTournamentCards(viewer);
 
-  // 個人戦・団体戦のエントリー済み大会数（KPIカード用）。
-  const mine = await getMyEntriesAction();
-  const entryCounts = {
-    personal: countActiveTournaments(mine.personal),
-    team: countActiveTournaments(mine.team),
+  // 出場済みの大会数（KPIカード用）。今季 = 今年（JST）に開催された大会。
+  const thisYear = Number(new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 4));
+  const participation = {
+    season: dataRepo.listParticipations(viewer.userId, { year: thisYear, limit: 1 }).total,
+    total: dataRepo.listParticipations(viewer.userId, { limit: 1 }).total,
   };
 
   return (
     <TournamentSchedule
       tournaments={cards}
       viewer={viewer}
-      entryCounts={entryCounts}
+      participation={participation}
       unreadNotifications={getUnreadCountSynced(viewer.userId)}
       initialEditEntryId={typeof editEntry === "string" ? editEntry : null}
     />

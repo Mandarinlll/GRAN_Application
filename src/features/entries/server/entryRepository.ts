@@ -531,14 +531,15 @@ export function createWaitlist(params: {
   }
 }
 
-// ユーザー個人・所属（代表）チームがアクティブに関与している大会IDの集合を返す。
-// 一覧で「自チーム申込中」バッジを出すために使う（確定エントリー + キャンセル待ち）。
+// ユーザー個人・所属（代表）チームがアクティブに関与している大会IDを返す。
+// 一覧のバッジ表示に使う。確定エントリー（entered）とキャンセル待ち（waiting）を分けて返す。
 export function listInvolvedTournamentIds(params: {
   userId: string;
   teamId: string | null;
-}): Set<string> {
+}): { entered: Set<string>; waiting: Set<string> } {
   const { userId, teamId } = params;
-  const ids = new Set<string>();
+  const entered = new Set<string>();
+  const waiting = new Set<string>();
 
   const entryRows = db
     .prepare(
@@ -550,7 +551,7 @@ export function listInvolvedTournamentIds(params: {
           )`,
     )
     .all(userId, teamId, teamId) as Array<{ tournament_id: string }>;
-  for (const r of entryRows) ids.add(r.tournament_id);
+  for (const r of entryRows) entered.add(r.tournament_id);
 
   const waitRows = db
     .prepare(
@@ -562,9 +563,11 @@ export function listInvolvedTournamentIds(params: {
           )`,
     )
     .all(userId, teamId, teamId) as Array<{ tournament_id: string }>;
-  for (const r of waitRows) ids.add(r.tournament_id);
-
-  return ids;
+  // 確定済みの大会は「エントリー済み」を優先し、待機中には含めない。
+  for (const r of waitRows) {
+    if (!entered.has(r.tournament_id)) waiting.add(r.tournament_id);
+  }
+  return { entered, waiting };
 }
 
 // 大会の現在のキャンセル待ち人数（WAITING/OFFERED）。

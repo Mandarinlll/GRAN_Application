@@ -20,7 +20,7 @@ type Props = {
 };
 
 function isSelectable(t: TournamentCardData): boolean {
-  return t.status === "OPEN" && !t.isPast && t.capacityStatus !== "FULL" && !t.isEntered;
+  return t.status === "OPEN" && !t.isPast && t.capacityStatus !== "FULL" && !t.isEntered && !t.isWaiting;
 }
 
 export function ScheduleCards({
@@ -122,6 +122,7 @@ export function ScheduleCards({
                 lifecycleStatus={t.status}
                 isPast={t.isPast}
                 isEntered={t.isEntered}
+                isWaiting={t.isWaiting}
                 waitingCount={t.waitingCount}
                 className="pt-1"
               />

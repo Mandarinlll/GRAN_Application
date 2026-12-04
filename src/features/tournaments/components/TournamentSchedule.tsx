@@ -28,8 +28,8 @@ type Props = {
   unreadNotifications?: number;
   // 指定されたエントリーのメンバー変更モーダルを初期表示で開く（通知ページからの導線）。
   initialEditEntryId?: string | null;
-  // 個人戦・団体戦のエントリー済み大会数（サーバー側で集計）。
-  entryCounts: { personal: number; team: number };
+  // 出場済み大会数（今季・合計。サーバー側で集計）。
+  participation: { season: number; total: number };
 };
 
 type ViewMode = "table" | "cards";
@@ -39,7 +39,7 @@ export function TournamentSchedule({
   viewer,
   unreadNotifications = 0,
   initialEditEntryId = null,
-  entryCounts,
+  participation,
 }: Props) {
   const router = useRouter();
   const { filters, update, reset, filtered, kpi } = useTournamentFilters(tournaments);
@@ -95,7 +95,8 @@ export function TournamentSchedule({
           t.status === "OPEN" &&
           !t.isPast &&
           t.capacityStatus !== "FULL" &&
-          !t.isEntered;
+          !t.isEntered &&
+          !t.isWaiting;
         if (!selectable) continue;
         if (checked) next.add(t.id);
         else next.delete(t.id);
@@ -141,7 +142,9 @@ export function TournamentSchedule({
 
         {/* KPI + フィルター */}
         <ScheduleControls
-          kpi={{ open: kpi.open, few: kpi.few, ...entryCounts }}
+          kpi={{ entered: kpi.entered, waitlist: kpi.waitlist, seasonParticipated: participation.season,
+            totalParticipated: participation.total,
+          }}
           filters={filters}
           update={update}
           reset={reset}

@@ -197,8 +197,8 @@ function EntryRow({
         </div>
         {/* 状態バッジ */}
         {isWaiting ? (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 tabular-nums">
-            <Clock className="w-3 h-3" />#{entry.queueNumber}
+          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-600 border border-red-200 tabular-nums">
+            <Clock className="w-3 h-3" />キャンセル待ち #{entry.queueNumber}
           </span>
         ) : isCancelled ? (
           <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">

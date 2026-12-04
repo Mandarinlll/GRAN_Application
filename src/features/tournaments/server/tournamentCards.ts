@@ -7,7 +7,7 @@ import type { TournamentCardData } from "@/features/tournaments/types/view";
 import { formatEventDate, formatYen, isPastDate, monthOf } from "@/utils/date";
 
 export function listTournamentCards(viewer: EntryViewer): TournamentCardData[] {
-  // ログインユーザー/チームが関与している大会IDの集合。
+  // ログインユーザー/チームが関与している大会ID（確定済み / キャンセル待ち）。
   const involved = listInvolvedTournamentIds({
     userId: viewer.userId,
     teamId: viewer.team?.id ?? null,
@@ -40,6 +40,7 @@ export function listTournamentCards(viewer: EntryViewer): TournamentCardData[] {
     remaining: t.remaining,
     capacityStatus: t.capacityStatus,
     isPast: isPastDate(t.eventDate),
-    isEntered: involved.has(t.id),
+    isEntered: involved.entered.has(t.id),
+    isWaiting: involved.waiting.has(t.id),
   }));
 }
