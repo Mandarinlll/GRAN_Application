@@ -35,6 +35,11 @@ import { findTournamentWithStats } from "@/features/tournaments/server/tournamen
 import { findTeamById } from "@/features/teams/server/teamRepository";
 import { logNotification } from "@/features/notifications/server/notificationRepository";
 import {
+  createNotificationIfAbsent,
+  type CreateNotificationParams,
+} from "@/features/notifications/server/inboxRepository";
+import { formatEventDate } from "@/utils/date";
+import {
   promoteWaitlist,
   respondToWaitlistOffer,
 } from "@/features/entries/server/waitlistService";
@@ -72,6 +77,15 @@ function toRepoMembers(members: EntryMemberInput[]) {
 }
 
 // ---- 単一エントリー申込 ----
+// アプリ内通知の作成に失敗しても、エントリー・キャンセル本体の結果には影響させない。
+function notifyInbox(params: CreateNotificationParams): void {
+  try {
+    createNotificationIfAbsent(params);
+  } catch (e) {
+    console.error("[inbox] 通知の作成に失敗しました", e);
+  }
+}
+
 export async function submitEntryAction(
   input: unknown,
 ): Promise<EntryActionResult> {
@@ -197,6 +211,15 @@ export async function submitEntryAction(
       entryId: result.entry.id,
       messagePayload: `エントリー完了: ${tournament.title}`,
     });
+    notifyInbox({
+      userId: user.id,
+      kind: "ENTRY_CONFIRMED",
+      tournamentId: tournament.id,
+      entryId: result.entry.id,
+      title: "エントリーが完了しました",
+      body: `【${tournament.title}】（${formatEventDate(tournament.eventDate)} 開催）へのエントリーを受け付けました。`,
+      dedupeKey: `ENTRY_CONFIRMED:${result.entry.id}`,
+    });
 
     revalidatePath("/tournaments");
     return { ok: true, entryId: result.entry.id, message: "エントリーが完了しました。" };
@@ -311,6 +334,15 @@ export async function submitWaitlistAction(
       tournamentId: tournament.id,
       messagePayload: `キャンセル待ち登録: ${tournament.title}（順位 ${result.waitlist.queueNumber}）`,
     });
+    notifyInbox({
+      userId: user.id,
+      kind: "ENTRY_CONFIRMED",
+      tournamentId: tournament.id,
+      entryId: null,
+      title: "キャンセル待ちに登録しました",
+      body: `【${tournament.title}】のキャンセル待ちに登録しました（順位 ${result.waitlist.queueNumber}）。空きが出た場合は通知でお知らせします。`,
+      dedupeKey: `WAITLIST_REGISTERED:${result.waitlist.id}`,
+    });
 
     revalidatePath("/tournaments");
     return {
@@ -379,6 +411,17 @@ export async function cancelEntryAction(
       tournamentId: tournament.id,
       entryId: entry.id,
       messagePayload: `キャンセル受付: ${tournament.title}（料率 ${fee.feeRate}% / ¥${fee.feeAmount}）`,
+    });
+    notifyInbox({
+      userId: user.id,
+      kind: "ENTRY_CANCELLED",
+      tournamentId: tournament.id,
+      entryId: entry.id,
+      title: "キャンセルを受け付けました",
+      body: fee.isPaid
+        ? `【${tournament.title}】のエントリーをキャンセルしました。キャンセル料は ${fee.feeRate}%（¥${fee.feeAmount}）です。`
+        : `【${tournament.title}】のエントリーをキャンセルしました。キャンセル料は発生しません。`,
+      dedupeKey: `ENTRY_CANCELLED:${entry.id}`,
     });
     if (fee.isPaid) {
       logNotification({

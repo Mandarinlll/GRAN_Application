@@ -1,5 +1,15 @@
 // 通知の表示用ヘルパー（一覧・詳細で共用）。
-import { Bell, CalendarClock, Megaphone, Siren, Ticket, UserPlus, Users } from "lucide-react";
+import {
+  Bell,
+  CalendarClock,
+  CheckCircle2,
+  Megaphone,
+  Siren,
+  Ticket,
+  UserPlus,
+  Users,
+  XCircle,
+} from "lucide-react";
 import type {
   InboxKind,
   InboxNotification,
@@ -12,6 +22,8 @@ export const KIND_ICON: Record<InboxKind, typeof Bell> = {
   ANNOUNCEMENT: Megaphone,
   URGENT: Siren,
   WAITLIST_OFFER: Ticket,
+  ENTRY_CONFIRMED: CheckCircle2,
+  ENTRY_CANCELLED: XCircle,
 };
 
 export const KIND_LABEL: Record<InboxKind, string> = {
@@ -21,6 +33,8 @@ export const KIND_LABEL: Record<InboxKind, string> = {
   ANNOUNCEMENT: "運営からのお知らせ",
   URGENT: "緊急のお知らせ",
   WAITLIST_OFFER: "キャンセル待ちの繰り上がり",
+  ENTRY_CONFIRMED: "エントリー完了",
+  ENTRY_CANCELLED: "キャンセル受付",
 };
 
 // "YYYY-MM-DD HH:MM:SS" → "M/D HH:MM"。

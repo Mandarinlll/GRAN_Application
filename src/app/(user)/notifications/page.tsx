@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { getSession } from "@/lib/session";
 import { getCurrentUser } from "@/features/auth/server/currentUser";
+import { PushToggle } from "@/features/notifications/components/PushToggle";
 import { NotificationList } from "@/features/notifications/components/NotificationList";
 import { syncNotificationsForUser } from "@/features/notifications/server/inboxService";
 import {
@@ -34,6 +35,7 @@ export default async function NotificationsPage() {
     <AppShell activeId="notifications" user={shellUser}>
       <main className="max-w-2xl mx-auto px-4 py-6 pb-24 space-y-4">
         <PageHeader icon={Bell} title="通知" />
+        <PushToggle publicKey={process.env.VAPID_PUBLIC_KEY ?? ""} />
         <NotificationList notifications={notifications} />
       </main>
     </AppShell>

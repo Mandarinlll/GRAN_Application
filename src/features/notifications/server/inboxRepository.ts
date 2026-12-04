@@ -2,6 +2,7 @@
 // SQL はこの層にのみ閉じ込める（コーディング規約 6）。
 import { randomUUID } from "node:crypto";
 import { db, NOW_JST } from "@/lib/db";
+import { sendPushToUser } from "@/features/notifications/server/pushService";
 import type {
   InboxKind,
   InboxNotification,
@@ -88,6 +89,7 @@ export interface CreateNotificationParams {
 export function createNotificationIfAbsent(
   params: CreateNotificationParams,
 ): boolean {
+  const id = randomUUID();
   const result = db
     .prepare(
       `INSERT INTO inbox_notifications (
@@ -96,7 +98,7 @@ export function createNotificationIfAbsent(
       ON CONFLICT(dedupe_key) DO NOTHING`,
     )
     .run(
-      randomUUID(),
+      id,
       params.userId,
       params.kind,
       params.tournamentId,
@@ -107,7 +109,16 @@ export function createNotificationIfAbsent(
       params.createdAt ?? null,
       params.refId ?? null,
     );
-  return Number(result.changes) > 0;
+  const created = Number(result.changes) > 0;
+  // 新規に作成できたときだけ Webプッシュも送る（冪等な再呼び出しで二重送信しない）。
+  if (created) {
+    sendPushToUser(params.userId, {
+      title: params.title,
+      body: params.body,
+      url: `/notifications/${id}`,
+    });
+  }
+  return created;
 }
 
 // 対応済みだった通知を再び要対応に戻す（未定枠が再発生した場合）。

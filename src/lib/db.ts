@@ -364,7 +364,7 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
       id            TEXT    PRIMARY KEY,
       user_id       TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind          TEXT    NOT NULL
-                      CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER')),
+                      CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER','ENTRY_CONFIRMED','ENTRY_CANCELLED')),
       tournament_id TEXT    REFERENCES tournaments(id) ON DELETE CASCADE,
       entry_id      TEXT    REFERENCES entries(id) ON DELETE CASCADE,
       title         TEXT    NOT NULL,
@@ -384,7 +384,7 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
       .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'inbox_notifications'")
       .get() as { sql: string } | undefined
   )?.sql;
-  if (inboxDef && !inboxDef.includes("WAITLIST_OFFER")) {
+  if (inboxDef && !inboxDef.includes("ENTRY_CANCELLED")) {
     db.exec("BEGIN");
     try {
       // 旧テーブルに ref_id 列が無い場合は NULL で移す。
@@ -397,7 +397,7 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
           id            TEXT    PRIMARY KEY,
           user_id       TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           kind          TEXT    NOT NULL
-                          CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER')),
+                          CHECK (kind IN ('REMINDER_7DAYS','MEMBER_ASSIGN','TEAM_INVITE','ANNOUNCEMENT','URGENT','WAITLIST_OFFER','ENTRY_CONFIRMED','ENTRY_CANCELLED')),
           tournament_id TEXT    REFERENCES tournaments(id) ON DELETE CASCADE,
           entry_id      TEXT    REFERENCES entries(id) ON DELETE CASCADE,
           title         TEXT    NOT NULL,
@@ -423,6 +423,19 @@ export function applySchema(db: DatabaseSync): DatabaseSync {
     }
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_inbox_notifications_user ON inbox_notifications(user_id, created_at DESC);");
+  // push_subscriptions（Webプッシュの購読情報。端末（endpoint）ごとに1行）。
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id         TEXT PRIMARY KEY,
+      user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      endpoint   TEXT NOT NULL UNIQUE,
+      p256dh     TEXT NOT NULL,
+      auth       TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+9 hours'))
+    );
+  `);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);");
+
   // admin_announcements（運営からのお知らせ・緊急連絡の送信履歴）。
   // 受信者ごとの本体は inbox_notifications(kind = ANNOUNCEMENT / URGENT) に展開される。
   // tournament_id が NULL のときは全ユーザー宛て。
